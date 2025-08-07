@@ -1,7 +1,8 @@
 import os
 import asyncio
-from browser_use import Agent, BrowserSession
+from browser_use import Agent, BrowserSession, ChatOllama
 from browser_use.llm.google.chat import ChatGoogle  # ✅ Gemini LLM support# from dotenv import load_dotenv
+
 # load_dotenv()
 from agents import (
     AsyncOpenAI, OpenAIChatCompletionsModel, Tool, function_tool,
@@ -43,33 +44,37 @@ def get_chrome_path_windows():
 
 async def run_agent():
     chrome_path = get_chrome_path_windows()
-    print(f"Chrome path is : {chrome_path}")
-    GEMINI_API_KEY = os.getenv("GOOGLE_API_KEY")  # Set this before running
-    base_url = "https://generativelanguage.googleapis.com/v1beta/openai/"
+    llm_model = ChatOllama(model="llama3.2")  # or "llama3.2:3b", "llama3.2:1b"
 
-    client = OpenAI(
-        api_key=GEMINI_API_KEY,
-        base_url=base_url,
-    )
-    llm_model = ChatGoogle(
-        model="gemini-2.0-flash",  # or "gemini-1.5-pro" or "gemini-2.0-pro"
-        api_key=os.getenv("GEMINI_API_KEY")  # set this in your environment
-    )
+    print(f"Chrome path is : {chrome_path}")
+    # llm_model = ChatGoogle(
+    #     model="gemini-2.0-flash",  # or "gemini-1.5-pro" or "gemini-2.0-pro"
+    #     api_key=os.getenv("GEMINI_API_KEY")  # set this in your environment
+    # )
     # Set up browser session using detected Chrome path
     browser_session = BrowserSession(
         executable_path=chrome_path,
         user_data_dir=os.path.expandvars(r"%LOCALAPPDATA%\\browseruse\\profiles\\gemini"),
-        headless=False
+        headless=False,
+        default_timeout=120000,  # 2 minutes
+        default_navigation_timeout=60000,  # 1 minute
+        wait_between_actions=2000,
     )
 
     # Create agent with flight search task
     agent = Agent(
-        browser_session=browser_session,
+     browser_session=browser_session,
         task="Go to google.com and search what is browser-use and open github repo link of that package then go to docs folder",
-        llm=llm_model
+        llm=llm_model,
+        use_vision=False,  # Disable for speed
+        max_steps=30,
+        max_failures=5,
+        retry_delay=15,
+        max_actions_per_step=5,  # Limit actions per step
     )
 
     await agent.run()
 
 # Run the agent
 asyncio.run(run_agent())
+
